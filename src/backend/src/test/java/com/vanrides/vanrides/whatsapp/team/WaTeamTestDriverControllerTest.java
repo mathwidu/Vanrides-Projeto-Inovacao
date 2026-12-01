@@ -22,7 +22,7 @@ class WaTeamTestDriverControllerTest {
     private final WaTeamSessions sessions = new WaTeamSessions(github,
         new WaClock(Clock.fixed(Instant.parse("2030-01-01T12:00:00Z"), ZoneOffset.UTC)));
     private final WaTeamTestDriverOperations operations = mock(WaTeamTestDriverOperations.class);
-    private final WaTeamController controller = new WaTeamController(sessions, null, null, operations);
+    private final WaTeamController controller = new WaTeamController(sessions, null, null, operations, null);
     private final UUID link = UUID.randomUUID();
     private final WaTeamSessions.Session session;
     private final String cookie;

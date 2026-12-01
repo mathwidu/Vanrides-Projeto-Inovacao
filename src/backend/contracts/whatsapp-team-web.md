@@ -115,6 +115,55 @@ Diferenças em relação a um motorista real:
 - Presença, saída, GPS e avisos de aproximação não acontecem para os
   passageiros dele, porque essas rotinas exigem a conversa do motorista.
 
+## Demo do mapa
+
+`POST /equipe/api/demo/notices` faz o bot enviar por WhatsApp real, a um
+participante já liberado (normalmente o telefone de um integrante da equipe), o
+mesmo texto do aviso de aproximação. A página usa a rota quando a van simulada
+chega a 800 m de uma parada. Valem as regras dos demais POSTs: sessão GitHub,
+`X-CSRF-Token`, `Origin` do painel, JSON de até 2048 bytes e rota exata.
+
+O corpo aceita somente `{operationId, phoneNumber}`: um UUID v4 e o telefone
+E.164. Resposta 200:
+
+- `{"status":"QUEUED","expiresAt":"<ISO-8601>"}` na primeira vez.
+- `{"status":"ALREADY_QUEUED","expiresAt":"<ISO-8601>"}` ao repetir o mesmo
+  `operationId` com a mesma conta e o mesmo telefone. Nada novo é criado.
+- Reusar o `operationId` com outro telefone, outra conta ou outra ação retorna
+  `IDEMPOTENCY_CONFLICT` (409).
+
+O participante precisa ter perfil `ACTIVE` e os avisos de chegada ligados
+(`preferences_json.APPROACH_MESSAGES` verdadeiro, o mesmo critério do aviso de
+aproximação real; o participante liga com "ligar avisos chegada"). Cada
+participante aceita um aviso por 60 segundos: um pedido novo dentro dessa
+janela, mesmo com outro `operationId`, é recusado com `RATE_LIMITED`.
+
+O aviso é gravado em `wa.message_outbox` (`purpose` `OPERATIONAL`, política de
+entrega `team-demo-v1`, `business_key` `team-demo:<operationId>`) e em
+`wa.team_demo_notice`, com validade de 120 segundos. O recibo da operação fica
+em `wa.team_admission_operation` com a ação `DEMO_NOTICE`; essas linhas contam
+para `teamAdmitted`, que já exige admissão prévia. O destinatário e a origem do
+envio são a última mensagem que o participante mandou ao bot. A entrega é
+cancelada se a conversa for pausada, se o perfil deixar de ser `ACTIVE`, se os
+avisos de chegada forem desligados ou se a identidade deixar de ter um único
+alias de envio antes do envio.
+
+Erros usam `code` e `correlationId`:
+
+- `WHATSAPP_NOT_FOUND` (404): o número não existe no WhatsApp.
+- `RESOURCE_NOT_ACCESSIBLE` (404): nenhum participante com esse telefone.
+- `ACTION_NOT_ALLOWED` (403): o participante existe, mas não foi liberado pela
+  equipe ou o perfil não está `ACTIVE`.
+- `CONVERSATION_PAUSED` (409): a conversa está pausada para atendimento.
+- `PARTICIPANT_NOT_CONTACTED` (409): o participante nunca escreveu ao bot,
+  então não há mensagem de origem para responder.
+- `APPROACH_MESSAGES_OFF` (409): o participante desligou os avisos de chegada.
+- `RATE_LIMITED` (429): já houve um aviso de demonstração para esse participante
+  nos últimos 60 segundos.
+- `ADMISSION_CONFLICT` (409): aliases do telefone em conflito com dados existentes.
+- `INVALID_PAYLOAD` (400), `INVALID_CREDENTIAL` (401) e `DEPENDENCY_UNAVAILABLE`
+  (503) seguem as regras dos demais POSTs.
+
 ## Ingresso Evolution
 
 O receptor em modo API envia o mesmo envelope técnico de `/events` por

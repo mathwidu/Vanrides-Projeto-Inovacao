@@ -12,6 +12,7 @@ final class WaPrivacyContentQueries {
         NOT EXISTS(SELECT 1 FROM wa.passenger_response_route r WHERE r.outbox_id=o.id) AND
         NOT EXISTS(SELECT 1 FROM wa.driver_attendance_notice r WHERE r.outbox_id=o.id) AND
         NOT EXISTS(SELECT 1 FROM wa.team_passenger_notice r WHERE r.outbox_id=o.id) AND
+        NOT EXISTS(SELECT 1 FROM wa.team_demo_notice r WHERE r.outbox_id=o.id) AND
         NOT EXISTS(SELECT 1 FROM wa.approach_delivery_route r WHERE r.outbox_id=o.id) AND
         NOT EXISTS(SELECT 1 FROM wa.attendance_question q WHERE q.outbox_id=o.id)
         """;
@@ -44,6 +45,8 @@ final class WaPrivacyContentQueries {
               OR EXISTS(SELECT 1 FROM wa.driver_attendance_notice route WHERE route.outbox_id=o.id
                 AND route.environment=scope.environment AND route.instance_id=scope.instance_id)
               OR EXISTS(SELECT 1 FROM wa.team_passenger_notice route WHERE route.outbox_id=o.id
+                AND route.environment=scope.environment AND route.instance_id=scope.instance_id)
+              OR EXISTS(SELECT 1 FROM wa.team_demo_notice route WHERE route.outbox_id=o.id
                 AND route.environment=scope.environment AND route.instance_id=scope.instance_id)
               OR EXISTS(SELECT 1 FROM wa.approach_delivery_route route WHERE route.outbox_id=o.id
                 AND route.environment=scope.environment AND route.instance_id=scope.instance_id)

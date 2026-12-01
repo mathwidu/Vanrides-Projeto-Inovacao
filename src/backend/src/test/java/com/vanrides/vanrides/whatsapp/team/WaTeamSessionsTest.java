@@ -47,7 +47,7 @@ class WaTeamSessionsTest {
         when(settings.instance()).thenReturn("synthetic-hml");
         when(settings.evolutionOrigin()).thenReturn(URI.create("https://evolution.example.invalid"));
         when(settings.evolutionKey()).thenReturn("synthetic-key");
-        var controller = new WaTeamController(sessions, new WaTeamEvolution(settings, remote), null, null);
+        var controller = new WaTeamController(sessions, new WaTeamEvolution(settings, remote), null, null, null);
         var request = new MockHttpServletRequest();
         assertThatThrownBy(() -> controller.bot(request)).isInstanceOfSatisfying(WaProblem.class,
             failure -> assertThat(failure.code()).isEqualTo(WaProblem.Code.INVALID_CREDENTIAL));

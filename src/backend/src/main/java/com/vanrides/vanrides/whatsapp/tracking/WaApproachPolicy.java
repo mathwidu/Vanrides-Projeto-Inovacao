@@ -7,6 +7,8 @@ import java.util.List;
 /** Versioned calibration hypothesis. Geographic review is external evidence, not GPS floor detection. */
 public final class WaApproachPolicy {
     public static final String VERSION = "approach-v1";
+    public static final String MESSAGE = "O veículo está se aproximando do seu ponto. Aguarde no local combinado; a passagem não confirma embarque.";
+    public static final String OPTED_IN_SQL = "COALESCE(preferences_json->'APPROACH_MESSAGES'='true'::jsonb,false)";
     public static final double NOTICE_M = 800, PASS_M = 80, HYSTERESIS_M = 120;
     public record Fix(long sequence, Instant capturedAt, double latitude, double longitude, double accuracy, Double heading) { }
     public record Decision(String reason, boolean approaching, boolean departing, double distance) { }

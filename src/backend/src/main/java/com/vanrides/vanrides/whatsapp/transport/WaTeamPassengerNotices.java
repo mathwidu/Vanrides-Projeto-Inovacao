@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-public final class WaTeamPassengerNotices {
+public final class WaTeamPassengerNotices implements WaRoutedNotice {
     public static final String POLICY = "team-test-driver-v1";
     static final String ELIGIBLE = """
         (o.purpose='OPERATIONAL' AND o.policy_version='team-test-driver-v1' AND o.command_id IS NULL AND EXISTS (
@@ -54,7 +54,8 @@ public final class WaTeamPassengerNotices {
             row.get("version"), row.get("state"), pickup, pickupVersion, Timestamp.from(now));
     }
 
-    boolean current(UUID outbox, String instance, boolean lock) {
+    @Override
+    public boolean current(UUID outbox, String instance, boolean lock) {
         var notices = notice(outbox, instance);
         if (notices.size() != 1) return false;
         var notice = notices.get(0);
@@ -72,7 +73,8 @@ public final class WaTeamPassengerNotices {
         return aliases(outbox, instance).size() == 1;
     }
 
-    List<Map<String, Object>> aliases(UUID outbox, String instance) {
+    @Override
+    public List<Map<String, Object>> aliases(UUID outbox, String instance) {
         var notices = notice(outbox, instance);
         if (notices.size() != 1) return List.of();
         return WaPassengerDelivery.senderAlias(jdbc, (UUID) notices.get(0).get("recipient_source_event_id"),

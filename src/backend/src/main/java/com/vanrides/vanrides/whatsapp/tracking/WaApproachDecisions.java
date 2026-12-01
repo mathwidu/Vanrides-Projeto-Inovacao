@@ -73,7 +73,7 @@ final class WaApproachDecisions {
         UUID passenger=(UUID)stop.get("passenger_id");
         if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM wa.message_outbox WHERE run_id=? AND stop_id=? AND recipient_identity_id=? AND purpose='APPROACH')",Boolean.class,run,stop.get("id"),passenger))) return;
         if(!new WaVehicleLocation(jdbc,new com.vanrides.vanrides.whatsapp.config.WaClock(java.time.Clock.fixed(now,java.time.ZoneOffset.UTC)),settings).authorized(passenger,run,false)) return;
-        if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT COALESCE(preferences_json->'APPROACH_MESSAGES'='true'::jsonb,false) FROM wa.profile WHERE identity_id=?",Boolean.class,passenger))) return;
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT "+WaApproachPolicy.OPTED_IN_SQL+" FROM wa.profile WHERE identity_id=?",Boolean.class,passenger))) return;
         var scopes=jdbc.queryForList("""
             SELECT e.instance_id FROM wa.tracking_session s JOIN wa.start_intent intent ON intent.id=s.origin_intent_id
             JOIN wa.command_receipt receipt ON receipt.command_id=intent.request_command_id
@@ -89,7 +89,7 @@ final class WaApproachDecisions {
             """,passenger,instance);
         if(sources.size()!=1) return;
         UUID box=UUID.randomUUID();
-        var payload=WaJson.object("{}").put("type","TEXT").put("text","O veículo está se aproximando do seu ponto. Aguarde no local combinado; a passagem não confirma embarque.")
+        var payload=WaJson.object("{}").put("type","TEXT").put("text",WaApproachPolicy.MESSAGE)
             .put("referenceTime",captured.toString());
         int inserted=jdbc.update("""
             INSERT INTO wa.message_outbox(id,recipient_identity_id,purpose,run_id,stop_id,policy_version,payload_json,not_before,expires_at,created_at)

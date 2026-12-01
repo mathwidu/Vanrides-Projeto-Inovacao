@@ -75,6 +75,32 @@ class WaTeamWebBoundaryTest {
     }
 
     @Test
+    void demoNoticeRouteIsExactPostOnlyAndTheMapAssetIsExactGetOnly() throws Exception {
+        when(team.enabled()).thenReturn(true);
+        when(team.origin()).thenReturn(ORIGIN);
+        String path = "/equipe/api/demo/notices";
+        check(request("GET", path), 404, false);
+        check(request("PUT", path), 404, false);
+        check(request("POST", path + "/"), 404, false);
+        check(request("POST", path + "/extra"), 404, false);
+        var mutation = request("POST", path);
+        check(mutation, 400, false);
+        mutation.addHeader("Origin", "https://foreign.invalid");
+        check(mutation, 403, false);
+        mutation.removeHeader("Origin");
+        mutation.addHeader("Origin", ORIGIN);
+        check(mutation, 200, true);
+        mutation.addHeader("Authorization", "Bearer " + key(5));
+        check(mutation, 403, false);
+        var asset = check(request("GET", "/equipe/mapa.js"), 200, true);
+        assertThat(asset.getHeader("Cache-Control")).isEqualTo("no-store");
+        check(request("POST", "/equipe/mapa.js"), 404, false);
+        check(request("GET", "/equipe/mapa.js/"), 404, false);
+        check(request("GET", "/equipe/mapa.map"), 404, false);
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
     void botContactRouteOnlyAcceptsExactTeamGetWithNoPublicCaching() throws Exception {
         String path = "/equipe/api/bot";
         check(request("GET", path), 404, false);
