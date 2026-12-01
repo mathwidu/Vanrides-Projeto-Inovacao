@@ -178,7 +178,7 @@ class WaTeamOperations {
         store.requireCohort(settings.environment(), team.cohort(), lock);
     }
 
-    private UUID findIdentity(WaTeamEvolution.Contact contact, boolean lock) {
+    UUID findIdentity(WaTeamEvolution.Contact contact, boolean lock) {
         UUID identity = store.owner(team.instance(), new Alias("PN", contact.pn));
         if (!contact.inputPn.equals(contact.pn)) {
             UUID inputOwner = store.owner(team.instance(), new Alias("PN", contact.inputPn));
@@ -218,7 +218,7 @@ class WaTeamOperations {
             """, Boolean.class, legacy));
     }
 
-    private void requireIdentity(UUID identity, boolean lock) {
+    void requireIdentity(UUID identity, boolean lock) {
         try { store.requireIdentity(identity, team.cohort(), lock); }
         catch (WaProblem denied) { throw new WaTeamProblem(ADMISSION_CONFLICT); }
     }

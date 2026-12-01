@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-public final class WaDriverAttendanceNotices {
+public final class WaDriverAttendanceNotices implements WaRoutedNotice {
     public static final String POLICY = "driver-attendance-v1";
     static final String ELIGIBLE = """
         (o.purpose IN ('REMINDER','OPERATIONAL') AND o.policy_version='driver-attendance-v1' AND o.command_id IS NULL AND EXISTS (
@@ -73,7 +73,8 @@ public final class WaDriverAttendanceNotices {
             Timestamp.from(expires), Timestamp.from(now));
     }
 
-    boolean current(UUID outbox, String instance, boolean lock) {
+    @Override
+    public boolean current(UUID outbox, String instance, boolean lock) {
         var notices = notice(outbox, instance);
         if (notices.size() != 1) return false;
         var notice = notices.get(0);
@@ -106,14 +107,16 @@ public final class WaDriverAttendanceNotices {
             """ + (lock ? " FOR SHARE OF run,stop" : ""), notice.get("run_id"), notice.get("driver_id"), notice.get("stop_id")).isEmpty();
     }
 
-    List<Map<String, Object>> aliases(UUID outbox, String instance) {
+    @Override
+    public List<Map<String, Object>> aliases(UUID outbox, String instance) {
         var notices = notice(outbox, instance);
         if (notices.size() != 1) return List.of();
         return WaPassengerDelivery.senderAlias(jdbc, (UUID) notices.get(0).get("recipient_source_event_id"),
             (UUID) notices.get(0).get("driver_id"), instance, true);
     }
 
-    Instant deadline(UUID outbox) {
+    @Override
+    public Instant deadline(UUID outbox) {
         return jdbc.query("SELECT deadline_at FROM wa.driver_attendance_notice WHERE outbox_id=? AND environment=?",
             (rs, row) -> rs.getTimestamp(1).toInstant(), outbox, settings.environment()).stream().findFirst().orElse(Instant.MIN);
     }

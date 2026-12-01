@@ -42,8 +42,7 @@ public class WaOutboxService {
     private final com.vanrides.vanrides.whatsapp.tracking.WaStartDelivery starts;
     private final com.vanrides.vanrides.whatsapp.tracking.WaVehicleLocation locations;
     private final WaApproachDelivery approaches;
-    private final WaTeamPassengerNotices teamNotices;
-    private final WaDriverAttendanceNotices driverNotices;
+    private final Map<String, WaRoutedNotice> routedNotices;
     private final com.vanrides.vanrides.whatsapp.pairing.WaPairingLinkDelivery pairing;
     public WaOutboxService(JdbcTemplate jdbc, WaTransportAccess access, WaDeliveryReconciler reconciliation,
                            WaSettings settings, WaClock clock) {
@@ -59,8 +58,10 @@ public class WaOutboxService {
         this.starts = new com.vanrides.vanrides.whatsapp.tracking.WaStartDelivery(jdbc, clock, settings);
         this.locations = new com.vanrides.vanrides.whatsapp.tracking.WaVehicleLocation(jdbc,clock,settings);
         this.approaches = new WaApproachDelivery(jdbc,settings,clock);
-        this.teamNotices = new WaTeamPassengerNotices(jdbc, settings);
-        this.driverNotices = new WaDriverAttendanceNotices(jdbc, settings);
+        this.routedNotices = Map.of(
+            WaTeamPassengerNotices.POLICY, new WaTeamPassengerNotices(jdbc, settings),
+            WaTeamDemoNotices.POLICY, new WaTeamDemoNotices(jdbc, settings),
+            WaDriverAttendanceNotices.POLICY, new WaDriverAttendanceNotices(jdbc, settings));
         this.pairing = new com.vanrides.vanrides.whatsapp.pairing.WaPairingLinkDelivery(jdbc,clock,settings);
     }
     private record Item(UUID id, UUID actor, String policy, String state, String payload, Instant expires, UUID credential,
@@ -148,11 +149,12 @@ public class WaOutboxService {
             jdbc.update("UPDATE wa.message_outbox SET state='CANCELED',private_payload_ciphertext=NULL,start_payload_ciphertext=NULL,version=version+1 WHERE id=?", id);
             return WaDecision.error(WaProblem.Code.ACTION_NOT_ALLOWED);
         }
+        var notice = routedNotice(item);
         var aliases = direct != null ? List.of(Map.<String, Object>of("alias_type", "PN", "alias_value", direct.address()))
             : approach(item) ? approaches.aliases(item.id(),grant.instance()) : reminder(item) ? attendance.aliases(item.id(), grant.instance())
-            : teamNotice(item) ? teamNotices.aliases(item.id(), grant.instance())
+            : notice != null ? notice.aliases(item.id(), grant.instance())
             : pairingNotice(item) ? pairing.aliases(item.id(),grant.instance())
-            : driverNotice(item) ? driverNotices.aliases(item.id(), grant.instance()) : passenger(item) ? passengers.aliases(item.id(), grant.instance()) : jdbc.queryForList("""
+            : passenger(item) ? passengers.aliases(item.id(), grant.instance()) : jdbc.queryForList("""
             SELECT a.alias_type,a.alias_value FROM wa.identity_alias a
             JOIN wa.integration_inbox e ON a.id::text=e.payload_json->>'senderAliasId'
             JOIN wa.command_receipt r ON r.inbox_event_id=e.id
@@ -194,8 +196,7 @@ public class WaOutboxService {
             jdbc.update("UPDATE wa.message_outbox SET state='EXPIRED',private_payload_ciphertext=NULL,start_payload_ciphertext=NULL,version=version+1 WHERE id=?", id);
             return WaDecision.error(WaProblem.Code.INTENT_EXPIRED);
         }
-        Instant intentDeadline = minimum(item.expires(), runDeadline, inviteDeadline(direct),
-            approach(item) ? approaches.deadline(id) : reminder(item) ? attendance.deadline(id) : passenger(item) ? passengers.deadline(id) : pairingNotice(item) ? pairing.deadline(id) : driverNotice(item) ? driverNotices.deadline(id) : Instant.MAX,
+        Instant intentDeadline = minimum(item.expires(), runDeadline, inviteDeadline(direct), deadline(item),
             item.location() && "STATIC_PIN".equals(content.path("type").asText()) ? locations.deadline(item.actor(),item.run()) : Instant.MAX,
             "STATIC_PIN".equals(content.path("type").asText()) ? Instant.parse(content.path("capturedAt").asText()).plusSeconds(20) : Instant.MAX);
         Instant slot = quota.next(grant.instance(), item.actor(), clock.now());
@@ -295,9 +296,7 @@ public class WaOutboxService {
             access.revalidate(grant);
             if (payload == null) return Retry.terminal("CANCELED");
         }
-        Instant deadline = minimum(item.expires(), inviteDeadline(direct),
-            approach(item) ? approaches.deadline(item.id()) : reminder(item) ? attendance.deadline(item.id())
-            : passenger(item) ? passengers.deadline(item.id()) : pairingNotice(item) ? pairing.deadline(item.id()) : driverNotice(item) ? driverNotices.deadline(item.id()) : Instant.MAX);
+        Instant deadline = minimum(item.expires(), inviteDeadline(direct), deadline(item));
         int number = ((Number) attempt.get("attempt_number")).intValue();
         Instant notBefore = clock.now().plusSeconds(number == 1 ? 5 : 15);
         if (!deadline.isAfter(clock.now()) || number < 3 && !deadline.isAfter(notBefore)) return Retry.terminal("EXPIRED");
@@ -307,10 +306,13 @@ public class WaOutboxService {
     private static boolean approach(Item item) { return item.purpose().equals("APPROACH"); }
     private static boolean reminder(Item item) { return item.policy().equals(WaAttendanceDelivery.POLICY); }
     private static boolean attendancePolicy(Item item) { return reminder(item) || item.policy().equals("attendance-v1"); }
-    private static boolean teamNotice(Item item) { return item.policy().equals(WaTeamPassengerNotices.POLICY); }
-    private static boolean driverNotice(Item item) { return item.policy().equals(WaDriverAttendanceNotices.POLICY); }
+    private WaRoutedNotice routedNotice(Item item) { return routedNotices.get(item.policy()); }
     private static boolean pairingNotice(Item item) { return item.policy().equals(com.vanrides.vanrides.whatsapp.pairing.WaPairingLinkDelivery.POLICY); }
-    private static boolean routed(Item item) { return passenger(item) || attendancePolicy(item) || approach(item) || teamNotice(item) || driverNotice(item) || pairingNotice(item); }
+    private Instant deadline(Item item) {
+        var notice = routedNotice(item);
+        return approach(item) ? approaches.deadline(item.id()) : reminder(item) ? attendance.deadline(item.id()) : passenger(item) ? passengers.deadline(item.id()) : pairingNotice(item) ? pairing.deadline(item.id()) : notice != null ? notice.deadline(item.id()) : Instant.MAX;
+    }
+    private boolean routed(Item item) { return passenger(item) || attendancePolicy(item) || approach(item) || routedNotice(item) != null || pairingNotice(item); }
     private WaPassengerInviteChannel.Route inviteRoute(Item item, WaTransportAccess.Grant grant, boolean lock) {
         return item.directInvite() ? passengerInvites.current(item.id(), item.actor(), grant.instance(), settings.environment(), lock) : null;
     }
@@ -324,8 +326,8 @@ public class WaOutboxService {
         if (approach(item)) return approaches.current(item.id(),instance,lock);
         if (reminder(item)) return attendance.current(item.id(), instance, lock);
         if (attendancePolicy(item)) return attendance.actorCurrent(item.actor(), lock);
-        if (teamNotice(item)) return teamNotices.current(item.id(), instance, lock);
-        if (driverNotice(item)) return driverNotices.current(item.id(), instance, lock);
+        var notice = routedNotice(item);
+        if (notice != null) return notice.current(item.id(), instance, lock);
         if (pairingNotice(item)) return pairing.current(item.id(),instance,lock);
         return !passenger(item) || passengers.current(item.id(), instance, lock);
     }

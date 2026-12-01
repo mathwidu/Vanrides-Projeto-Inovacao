@@ -34,13 +34,15 @@ public final class WaTeamController {
     private final WaTeamEvolution evolution;
     private final WaTeamOperations operations;
     private final WaTeamTestDriverOperations testDriver;
+    private final WaTeamDemoOperations demo;
 
     WaTeamController(WaTeamSessions sessions, WaTeamEvolution evolution, WaTeamOperations operations,
-                     WaTeamTestDriverOperations testDriver) {
+                     WaTeamTestDriverOperations testDriver, WaTeamDemoOperations demo) {
         this.sessions = sessions;
         this.evolution = evolution;
         this.operations = operations;
         this.testDriver = testDriver;
+        this.demo = demo;
     }
 
     @GetMapping(value = {"/equipe", "/equipe/"}, produces = "text/html")
@@ -141,6 +143,22 @@ public final class WaTeamController {
             UUID.fromString(WaHttp.correlation(request)), () -> sessions.assertLive(cookie, current));
     }
 
+    @PostMapping("/equipe/api/demo/notices")
+    public ObjectNode demoNotice(HttpServletRequest request) {
+        String cookie = cookie(request, SESSION_COOKIE);
+        var current = sessions.require(cookie, WaHttp.header(request, CSRF_HEADER, true), true);
+        var operation = demoOperation(body(request));
+        ObjectNode result = demo.replay(current.actor, operation);
+        if (result != null) {
+            sessions.assertLive(cookie, current);
+            return result;
+        }
+        var contact = evolution.verify(operation.phone());
+        sessions.assertLive(cookie, current);
+        return demo.execute(current.actor, operation, contact, UUID.fromString(WaHttp.correlation(request)),
+            () -> sessions.assertLive(cookie, current));
+    }
+
     @PostMapping("/equipe/api/test-driver/status")
     public ObjectNode testDriverStatus(HttpServletRequest request) {
         String cookie = cookie(request, SESSION_COOKIE);
@@ -179,12 +197,23 @@ public final class WaTeamController {
 
     private static WaTeamOperations.Request operation(ObjectNode data) {
         WaJson.fields(data, "phoneNumber", "action", "operationId");
-        UUID id = WaJson.uuid(data, "operationId");
-        if (id.version() != 4 || id.variant() != 2) throw WaProblem.invalid();
+        UUID id = operationId(data);
         try {
             var action = WaTeamOperations.Action.valueOf(WaJson.text(data, "action", 1, 32));
             return new WaTeamOperations.Request(phone(data), action, id);
         } catch (IllegalArgumentException invalid) { throw WaProblem.invalid(); }
+    }
+
+    private static WaTeamDemoOperations.Request demoOperation(ObjectNode data) {
+        WaJson.fields(data, "phoneNumber", "operationId");
+        UUID id = operationId(data);
+        return new WaTeamDemoOperations.Request(phone(data), id);
+    }
+
+    private static UUID operationId(ObjectNode data) {
+        UUID id = WaJson.uuid(data, "operationId");
+        if (id.version() != 4 || id.variant() != 2) throw WaProblem.invalid();
+        return id;
     }
 
     private static String phone(ObjectNode data) {

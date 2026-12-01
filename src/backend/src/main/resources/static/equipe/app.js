@@ -48,6 +48,7 @@ async function request(path, body) {
   if (!response.ok) {
     const error = Error(messages[data?.code] || 'Não foi possível concluir esta etapa. Consulte o cadastro ou tente novamente.');
     error.status = response.status;
+    error.code = data?.code;
     if (response.status === 401 && csrf) { closeSession(); message(messages.UNAUTHORIZED, true); }
     throw error;
   }
@@ -82,6 +83,7 @@ function closeSession() {
   clearInvitation();
   clearTestInvite();
   window.resetTeamSimulator?.();
+  window.resetTeamMap?.();
   $('workspace').hidden = true;
   $('login').hidden = false;
 }

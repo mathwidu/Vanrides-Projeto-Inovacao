@@ -116,6 +116,45 @@ GPS ou o novo percurso entre WhatsApp e aplicativo. Para esses casos, use o
 [roteiro do candidato](roteiro-validacao-fluxo-simples.md), depois da publicação
 compatível e com os aparelhos preparados.
 
+## Viagem simulada (demo)
+
+A seção **Viagem simulada** da área da equipe serve para demonstrar o aviso de
+aproximação ao vivo. Uma van de exemplo, com o motorista fictício Jorge, percorre
+um trajeto de cerca de 9 km num mapa esquemático, passa pelos pontos de Ana,
+Luciano e Bruno e termina na Universidade. Quando a van chega a 800 m de um
+ponto, a página pede ao servidor que envie ao telefone daquele ponto a mesma
+mensagem de aproximação do bot, pelo WhatsApp. O trajeto, as distâncias e o ETA
+(calculado a 30 km/h) são simulados: não há GPS nem dados reais.
+
+Para o aviso chegar de verdade ao celular, o número informado precisa:
+
+- pertencer a um participante liberado para a turma da equipe, com o perfil
+  ativo;
+- já ter enviado ao menos uma mensagem ao bot;
+- estar com a conversa fora de pausa (sem pedido de suporte em aberto);
+- estar com os avisos de chegada ligados (a pessoa manda "ligar avisos chegada"
+  ao bot).
+
+Cada número recebe no máximo um aviso por minuto: repetir antes disso mostra
+**Falhou (aguarde 1 minuto para repetir)**.
+
+Como usar na apresentação:
+
+1. Entre na área da equipe e abra **Viagem simulada**.
+2. Informe, em **Pontos e telefones**, o WhatsApp de cada ponto no formato
+   internacional (`+5551…`). Deixe em branco o ponto que deve mostrar o aviso só
+   na página.
+3. Escolha a duração (60, 90 ou 120 segundos) e toque em **Iniciar**. **Pausar**
+   interrompe e **Continuar** retoma a viagem.
+4. Ao entrar no raio de 800 m, a página mostra o texto do aviso e o estado do
+   ponto muda para **Aviso enviado**, **Falhou** (com o motivo) ou **Só na tela**.
+5. Use **Reiniciar** para repetir. Cada reinício gera novos identificadores de
+   operação, então a nova viagem envia novos avisos.
+
+Cada ponto envia no máximo um aviso por viagem. Telefones fora do formato
+internacional não geram requisição. Ao sair da área, a viagem para e os
+telefones digitados são apagados da página.
+
 ## Acesso e responsabilidades
 
 A aplicação verifica o acesso de escrita ao repositório pelo GitHub. A sessão

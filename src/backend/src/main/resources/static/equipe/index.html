@@ -7,6 +7,7 @@
   <title>Equipe · VanRides</title>
   <link rel="stylesheet" href="/equipe/style.css">
   <script src="/equipe/simulador.js" defer></script>
+  <script src="/equipe/mapa.js" defer></script>
   <script src="/equipe/app.js" defer></script>
 </head>
 <body>
@@ -19,6 +20,7 @@
     <div class="session"><span>Conectado como <strong id="username"></strong></span><button type="button" id="logout" class="quiet">Sair</button></div>
     <nav class="workspace-nav" aria-label="Modos de teste">
       <a href="#simulator">Simular conversas</a>
+      <a href="#trip">Viagem simulada</a>
       <a href="#test-driver">Testar com o WhatsApp</a>
       <a href="#participant-form">Liberar um número</a>
     </nav>
@@ -85,6 +87,29 @@
           <button type="submit">Enviar</button>
         </div>
       </form>
+    </section>
+    <section id="trip" class="panel result" aria-labelledby="trip-title">
+      <h2 id="trip-title">Viagem simulada</h2>
+      <p>Uma van de exemplo percorre um trajeto fictício. Quando chega a 800 m de um ponto, a página pede ao servidor o aviso real de aproximação do bot pelo WhatsApp. Percurso e posições são simulados, sem GPS.</p>
+      <div class="actions trip-controls">
+        <button id="trip-toggle" type="button">Iniciar</button>
+        <button id="trip-reset" type="button" class="secondary">Reiniciar</button>
+        <div class="trip-duration"><label for="trip-duration">Duração da viagem</label>
+          <select id="trip-duration"><option value="60">60 segundos</option><option value="90" selected>90 segundos</option><option value="120">120 segundos</option></select></div>
+      </div>
+      <p id="trip-state" class="hint" role="status"></p>
+      <div class="trip-hud">
+        <div><span>Próxima parada</span><strong id="trip-next"></strong></div>
+        <div><span>Distância restante</span><strong id="trip-distance"></strong></div>
+        <div><span>ETA simulado (30 km/h)</span><strong id="trip-eta"></strong></div>
+      </div>
+      <div id="trip-map" class="trip-map">
+        <svg id="trip-svg" viewBox="0 0 1000 600" role="img" aria-label="Mapa esquemático com o trajeto da van, três pontos de passageiros e a Universidade"></svg>
+        <div id="trip-toast" class="trip-toast" role="status" hidden></div>
+      </div>
+      <h3>Pontos e telefones</h3>
+      <p class="hint">Com telefone, o servidor envia o aviso real pelo WhatsApp. Sem telefone, o aviso aparece só nesta página. Use o formato internacional, por exemplo +5551…</p>
+      <ol id="trip-stops" class="trip-stops" aria-live="polite"></ol>
     </section>
   </section>
   <footer>VanRides · Área de testes da equipe. <a href="/motorista/VanRides.apk">Baixar APK do motorista</a></footer>

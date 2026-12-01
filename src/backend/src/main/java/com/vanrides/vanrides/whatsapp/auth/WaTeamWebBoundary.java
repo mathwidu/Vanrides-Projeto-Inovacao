@@ -12,10 +12,11 @@ import org.springframework.http.MediaType;
 /** Exact browser allowlist. Technical WhatsApp and legacy routes still use their own boundary. */
 final class WaTeamWebBoundary {
     private static final Set<String> ASSETS = Set.of("/equipe", "/equipe/", "/equipe/index.html",
-        "/equipe/app.js", "/equipe/simulador.js", "/equipe/style.css");
+        "/equipe/app.js", "/equipe/simulador.js", "/equipe/mapa.js", "/equipe/style.css");
     private static final Set<String> GET = Set.of("/equipe/login", "/equipe/callback", "/equipe/api/session", "/equipe/api/bot");
     private static final Set<String> POST = Set.of("/equipe/api/logout", "/equipe/api/participants/status", "/equipe/api/participants",
-        "/equipe/api/participants/resume", "/equipe/api/test-driver/status", "/equipe/api/test-driver");
+        "/equipe/api/participants/resume", "/equipe/api/test-driver/status", "/equipe/api/test-driver",
+        "/equipe/api/demo/notices");
     private WaTeamWebBoundary() { }
 
     static boolean scoped(String path) { return path.equals("/equipe") || path.startsWith("/equipe/"); }
